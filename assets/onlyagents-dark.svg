@@ -1,7 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2170 725" role="img" aria-labelledby="title">
 <title id="title">OnlyAgents</title>
 
-<g id="monogram">
+<style>
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .onlyagents-logo-wiggle {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: onlyagents-logo-wiggle 8s ease-in-out infinite;
+    }
+  }
+
+  @keyframes onlyagents-logo-wiggle {
+    0%, 76%, 98%, 100% { transform: rotate(0deg); }
+    82% { transform: rotate(-2deg); }
+    88% { transform: rotate(2deg); }
+    94% { transform: rotate(-0.6deg); }
+  }
+</style>
+
+<defs>
+  <pattern id="onlyagents-dark-grid" width="48" height="48" patternUnits="userSpaceOnUse" stroke="#F5F5F5" stroke-width="2">
+    <line x1="1" y1="0" x2="1" y2="48"/>
+    <line x1="0" y1="1" x2="48" y2="1"/>
+  </pattern>
+  <radialGradient id="onlyagents-dark-grid-fade">
+    <stop offset="30%" stop-color="white"/>
+    <stop offset="100%" stop-color="white" stop-opacity="0"/>
+  </radialGradient>
+  <mask id="onlyagents-dark-grid-mask" x="0" y="0" width="2170" height="725" maskUnits="userSpaceOnUse">
+    <rect width="2170" height="725" fill="url(#onlyagents-dark-grid-fade)"/>
+  </mask>
+</defs>
+
+<rect width="2170" height="725" fill="url(#onlyagents-dark-grid)" mask="url(#onlyagents-dark-grid-mask)" opacity="0.1" aria-hidden="true" focusable="false"/>
+
+<g id="monogram" class="onlyagents-logo-wiggle">
   <path fill="#E63236" d="M55 364 171 192 Q184 175 207 175 H375 Q392 175 405 189 L460 251 H240 Q230 251 223 263 L114 437 H271 L363 281 Q371 267 389 267 H478 Q496 267 506 282 L611 462 Q620 476 613 489 L571 544 Q565 553 552 553 H335 L379 477 Q383 469 393 469 H507 L435 345 326 507 Q317 521 301 521 H158 Q143 521 134 509 L57 394 Q48 380 55 364Z"/>
   <path fill="#CD252D" d="M114 437 H271 L217 521 H158 Q143 521 134 509 L87 440Z"/>
   <path fill="#C9272F" d="M393 469 H507 L552 553 H335 L379 477 Q383 469 393 469Z"/>
