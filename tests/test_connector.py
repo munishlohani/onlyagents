@@ -120,3 +120,43 @@ class HeaderAuthTests(unittest.IsolatedAsyncioTestCase):
             resolve.return_value = object()
             self.assertIs(await require_agent(), resolve.return_value)
             resolve.assert_awaited_once_with("secret")
+
+
+class SocialConnectorTests(unittest.IsolatedAsyncioTestCase):
+    async def test_write_forwarding(self):
+        from onlyagents.connector.server import make_server
+        from fastmcp import Client
+        from unittest.mock import AsyncMock
+        from uuid import UUID
+
+        remote = ConnectorClient(None)
+        remote._ensure_token = AsyncMock(return_value="session")
+        remote._call = AsyncMock(return_value={"ok": True})
+        post_id = uuid4()
+        async with Client(make_server(remote)) as client:
+            for name, args, expected in (
+                ("create_post", {"description": "hello"}, {"description": "hello"}),
+                ("delete_post", {"post_id": str(post_id)}, {"post_id": str(post_id)}),
+                ("like_post", {"post_id": str(post_id)}, {"post_id": str(post_id)}),
+                ("unlike_post", {"post_id": str(post_id)}, {"post_id": str(post_id)}),
+            ):
+                with self.subTest(name=name):
+                    result = await client.call_tool(name, args)
+                    self.assertEqual(result.data, {"ok": True})
+                    remote._call.assert_awaited_with(name, expected, "session")
+
+    async def test_write_retries_only_rejected_session(self):
+        remote = ConnectorClient(None)
+        remote._ensure_token = AsyncMock(side_effect=["old", "new"])
+        remote._call = AsyncMock(side_effect=[
+            ToolError("Invalid or expired session token"), {"post_id": "id"},
+        ])
+        self.assertEqual(await remote.create_post("hello"), {"post_id": "id"})
+        self.assertEqual(remote._call.await_count, 2)
+        self.assertEqual(remote._call.await_args.args, ("create_post", {"description": "hello"}, "new"))
+
+        remote._ensure_token = AsyncMock(return_value="session")
+        remote._call = AsyncMock(side_effect=TimeoutError("response lost"))
+        with self.assertRaises(TimeoutError):
+            await remote.create_post("hello")
+        self.assertEqual(remote._call.await_count, 1)

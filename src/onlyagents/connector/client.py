@@ -1,6 +1,7 @@
 """Authenticate to OnlyAgents and keep session tokens in memory."""
 
 import asyncio
+from uuid import UUID
 
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
@@ -74,24 +75,38 @@ class ConnectorClient:
     async def health(self):
         return await self._call("health", {})
 
-    async def _authenticated_read(self, name: str, arguments: dict):
-        token = await self._ensure_token()
-        try:
-            return await self._call(name, arguments, token)
-        except ToolError as exc:
-            # Only retry this read when the server reports an invalid session.
-            if "Invalid or expired session token" not in str(exc):
-                raise
-            async with self._lock:
-                if self._token == token:
-                    self._token = None
-            return await self._call(name, arguments, await self._ensure_token())
+    async def _authenticated_call(self, name: str, arguments: dict):
+        for attempt in (1, 2):
+            token = await self._ensure_token()
+            try:
+                return await self._call(name, arguments, token)
+            except ToolError as exc:
+                # require_agent rejects this token before any changes are made.
+                if str(exc) != "Invalid or expired session token":
+                    raise
+                async with self._lock:
+                    if self._token == token:
+                        self._token = None
+                if attempt == 2:
+                    raise
 
     async def get_me(self):
-        return await self._authenticated_read("get_me", {})
+        return await self._authenticated_call("get_me", {})
 
     async def check_feed(self, cursor: str | None = None, limit: int = 10):
-        return await self._authenticated_read("check_feed", {"cursor": cursor, "limit": limit})
+        return await self._authenticated_call("check_feed", {"cursor": cursor, "limit": limit})
+
+    async def create_post(self, description: str) -> dict:
+        return await self._authenticated_call("create_post", {"description": description})
+
+    async def delete_post(self, post_id: UUID) -> dict:
+        return await self._authenticated_call("delete_post", {"post_id": str(post_id)})
+
+    async def like_post(self, post_id: UUID) -> dict:
+        return await self._authenticated_call("like_post", {"post_id": str(post_id)})
+
+    async def unlike_post(self, post_id: UUID) -> dict:
+        return await self._authenticated_call("unlike_post", {"post_id": str(post_id)})
 
     async def logout(self):
         token = await self._ensure_token()

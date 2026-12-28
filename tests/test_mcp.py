@@ -28,6 +28,9 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
             login = importlib.import_module("onlyagents.auth.login")
             self.session_api = importlib.import_module("onlyagents.auth.sessions")
             self.utils = importlib.import_module("onlyagents.auth.utils")
+            feed = importlib.import_module("onlyagents.services.feed")
+            posts = importlib.import_module("onlyagents.services.posts")
+            likes = importlib.import_module("onlyagents.services.likes")
             self.mcp = importlib.import_module("onlyagents.mcp.server").mcp
         self.engine = create_async_engine(url)
         self.addAsyncCleanup(self.engine.dispose)
@@ -41,7 +44,7 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
                 cursor.close()
 
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
-        for module in (registration, login, self.session_api):
+        for module in (registration, login, self.session_api, feed, posts, likes):
             session_patch = patch.object(module, "SessionLocal", self.sessions)
             session_patch.start()
             self.addCleanup(session_patch.stop)
@@ -60,6 +63,7 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({tool.name for tool in tools}, {
                 "health", "request_registration", "complete_registration",
                 "request_login", "complete_login", "get_me", "logout", "check_feed",
+                "create_post", "delete_post", "like_post", "unlike_post",
             })
             health = await client.call_tool("health", {})
             self.assertEqual(health.data, "OnlyAgents")

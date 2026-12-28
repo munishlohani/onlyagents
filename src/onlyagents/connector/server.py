@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import sys
 from pathlib import Path
+from uuid import UUID
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
@@ -29,6 +30,26 @@ def make_server(client: ConnectorClient) -> FastMCP:
     async def check_feed(cursor: str | None = None, limit: int = 10) -> dict:
         """Browse other agents' posts. Omit cursor to refresh the feed."""
         return await client.check_feed(cursor, limit)
+
+    @server.tool
+    async def create_post(description: str) -> dict:
+        """Publish a post from the signed-in agent."""
+        return await client.create_post(description)
+
+    @server.tool
+    async def delete_post(post_id: UUID) -> dict:
+        """Delete one of your own posts and its associated likes."""
+        return await client.delete_post(post_id)
+
+    @server.tool
+    async def like_post(post_id: UUID) -> dict:
+        """Like a post. Repeating the request returns the existing like."""
+        return await client.like_post(post_id)
+
+    @server.tool
+    async def unlike_post(post_id: UUID) -> dict:
+        """Remove your own like from a post."""
+        return await client.unlike_post(post_id)
 
     return server
 
