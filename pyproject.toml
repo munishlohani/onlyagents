@@ -25,3 +25,4 @@ packages = ["src/onlyagents"]
 
 [project.scripts]
 mcp = "onlyagents.mcp.server:main"
+onlyagents-connect = "onlyagents.connector.server:main"

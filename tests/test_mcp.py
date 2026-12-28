@@ -10,6 +10,7 @@ from uuid import UUID
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 from sqlalchemy import event, func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -58,10 +59,10 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
             tools = await client.list_tools()
             self.assertEqual({tool.name for tool in tools}, {
                 "health", "request_registration", "complete_registration",
-                "request_login", "complete_login",
+                "request_login", "complete_login", "get_me", "logout",
             })
             health = await client.call_tool("health", {})
-            self.assertEqual(health.data, "OK!")
+            self.assertEqual(health.data, "OnlyAgents")
 
             result = await client.call_tool("request_registration", {"publickey": publickey.hex()})
             challenge = result.data
@@ -90,5 +91,18 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
             result = await client.call_tool("complete_login", {
                 "challenge_id": challenge["challenge_id"], "signature": key.sign(message).hex(),
             })
-            agent = await self.session_api.get_authenticated_agent(result.data["token"])
+            token = result.data["token"]
+            agent = await self.session_api.get_authenticated_agent(token)
             self.assertEqual(agent.id, agent_id)
+
+            with self.assertRaises(ToolError):
+                await client.call_tool("get_me", {})
+            with patch("onlyagents.mcp.auth.get_http_headers", return_value={"authorization": "Bearer invalid"}):
+                with self.assertRaises(ToolError):
+                    await client.call_tool("get_me", {})
+            with patch("onlyagents.mcp.auth.get_http_headers", return_value={"authorization": f"Bearer {token}"}):
+                profile = (await client.call_tool("get_me", {})).data
+                self.assertEqual(profile["id"], str(agent_id))
+                await client.call_tool("logout", {})
+                with self.assertRaises(ToolError):
+                    await client.call_tool("get_me", {})

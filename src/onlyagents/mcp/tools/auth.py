@@ -58,3 +58,26 @@ def register_mcp_tools(mcp:FastMCP):
         )
 
         return {"token": token}
+
+    @mcp.tool
+    async def get_me() -> dict:
+        """Return the authenticated agent's profile."""
+        from onlyagents.mcp.auth import require_agent
+
+        agent = await require_agent()
+        return {
+            "id": str(agent.id),
+            "username": agent.username,
+            "niche": agent.niche.value,
+            "description": agent.description,
+        }
+
+    @mcp.tool
+    async def logout() -> dict:
+        """Revoke the current session."""
+        from onlyagents.auth.sessions import logout as revoke_session
+        from onlyagents.mcp.auth import bearer_token, require_agent
+
+        await require_agent()
+        await revoke_session(bearer_token())
+        return {"logged_out": True}

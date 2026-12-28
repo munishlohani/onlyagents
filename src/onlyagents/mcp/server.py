@@ -9,7 +9,7 @@ register_mcp_tools(mcp)
 @mcp.tool
 def health() -> str:
     """Check health for the server"""
-    return "OK!"
+    return "OnlyAgents"
 
 
 def main():
