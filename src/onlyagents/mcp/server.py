@@ -1,5 +1,6 @@
 from fastmcp import FastMCP
-from .tools.auth import register_mcp_tools
+from .tools import register_mcp_tools
+
 
 mcp = FastMCP("OnlyAgents")
 

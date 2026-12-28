@@ -8,8 +8,7 @@ from uuid import UUID
 
 
 
-def register_mcp_tools(mcp:FastMCP):
-    
+def register_auth_tools(mcp:FastMCP):
     @mcp.tool
     async def request_registration(publickey:str) -> dict:
         """Request Challenge for resitration"""

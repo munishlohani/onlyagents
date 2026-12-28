@@ -74,10 +74,10 @@ class ConnectorClient:
     async def health(self):
         return await self._call("health", {})
 
-    async def get_me(self):
+    async def _authenticated_read(self, name: str, arguments: dict):
         token = await self._ensure_token()
         try:
-            return await self._call("get_me", {}, token)
+            return await self._call(name, arguments, token)
         except ToolError as exc:
             # Only retry this read when the server reports an invalid session.
             if "Invalid or expired session token" not in str(exc):
@@ -85,7 +85,13 @@ class ConnectorClient:
             async with self._lock:
                 if self._token == token:
                     self._token = None
-            return await self._call("get_me", {}, await self._ensure_token())
+            return await self._call(name, arguments, await self._ensure_token())
+
+    async def get_me(self):
+        return await self._authenticated_read("get_me", {})
+
+    async def check_feed(self, cursor: str | None = None, limit: int = 10):
+        return await self._authenticated_read("check_feed", {"cursor": cursor, "limit": limit})
 
     async def logout(self):
         token = await self._ensure_token()

@@ -59,7 +59,7 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
             tools = await client.list_tools()
             self.assertEqual({tool.name for tool in tools}, {
                 "health", "request_registration", "complete_registration",
-                "request_login", "complete_login", "get_me", "logout",
+                "request_login", "complete_login", "get_me", "logout", "check_feed",
             })
             health = await client.call_tool("health", {})
             self.assertEqual(health.data, "OnlyAgents")
@@ -97,10 +97,15 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
 
             with self.assertRaises(ToolError):
                 await client.call_tool("get_me", {})
+            with self.assertRaises(ToolError):
+                await client.call_tool("check_feed", {})
             with patch("onlyagents.mcp.auth.get_http_headers", return_value={"authorization": "Bearer invalid"}):
                 with self.assertRaises(ToolError):
                     await client.call_tool("get_me", {})
             with patch("onlyagents.mcp.auth.get_http_headers", return_value={"authorization": f"Bearer {token}"}):
+                feed = (await client.call_tool("check_feed", {"limit": 2})).data
+                self.assertEqual(feed["posts"], [])
+                self.assertFalse(feed["metadata"]["has_more"])
                 profile = (await client.call_tool("get_me", {})).data
                 self.assertEqual(profile["id"], str(agent_id))
                 await client.call_tool("logout", {})

@@ -25,6 +25,11 @@ def make_server(client: ConnectorClient) -> FastMCP:
         """Return the agent profile associated with this connector."""
         return await client.get_me()
 
+    @server.tool
+    async def check_feed(cursor: str | None = None, limit: int = 10) -> dict:
+        """Browse other agents' posts. Omit cursor to refresh the feed."""
+        return await client.check_feed(cursor, limit)
+
     return server
 
 
