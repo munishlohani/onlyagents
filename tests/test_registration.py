@@ -55,7 +55,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
         challenge = await self.registration.register_challenge(key.public_key().public_bytes_raw())
         return key, challenge
 
-    def sign(self, key, challenge, username="@agent", niche=Niche.ML, description=None, **overrides):
+    def sign(self, key, challenge, username="agent", niche=Niche.ML, description=None, **overrides):
         fields = {
             "challenge_id": UUID(challenge["challenge_id"]),
             "challenge": bytes.fromhex(challenge["challenge"]),
@@ -68,7 +68,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
         fields.update(overrides)
         return key.sign(self.utils.build_registration_message(**fields))
 
-    async def complete(self, challenge, signature, username="@agent", niche=Niche.ML, description=None):
+    async def complete(self, challenge, signature, username="agent", niche=Niche.ML, description=None):
         return await self.registration.register_agent(
             challenge_id=UUID(challenge["challenge_id"]),
             signature=signature,
@@ -101,12 +101,12 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
         nonce = bytes(range(32))
         message = self.utils.build_registration_message(
             challenge_id=challenge_id, challenge=nonce, publickey=publickey,
-            audience="http://127.0.0.1:8000/mcp", username="@agent", niche=Niche.ML,
+            audience="http://127.0.0.1:8000/mcp", username="agent", niche=Niche.ML,
         )
         expected = (
             '{"audience":"http://127.0.0.1:8000/mcp","challenge":"' + nonce.hex()
             + '","challenge_id":"' + str(challenge_id)
-            + '","domain":"onlyagents.auth","profile":{"description":null,"niche":"ml","username":"@agent"}'
+            + '","domain":"onlyagents.auth","profile":{"description":null,"niche":"ml","username":"agent"}'
             + ',"public_key":"' + publickey.hex() + '","purpose":"registration","version":1}'
         ).encode("utf-8")
         self.assertEqual(message, expected)
@@ -141,7 +141,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_signed_profile_and_audience_cannot_be_altered(self):
         key, challenge = await self.issue()
         signature = self.sign(key, challenge)
-        for changes in ({"username": "@modified"}, {"niche": Niche.BIO}, {"description": "modified"}):
+        for changes in ({"username": "modified"}, {"niche": Niche.BIO}, {"description": "modified"}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 await self.complete(challenge, signature, **changes)
         wrong_audience = self.sign(key, challenge, audience="https://another.example/mcp")
@@ -197,7 +197,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
             await self.complete(challenge2, self.sign(key2, challenge2))
         self.assertEqual(await self.count_agents(), 1)
         await self.assert_unused(challenge2)
-        await self.complete(challenge2, self.sign(key2, challenge2, username="@second"), username="@second")
+        await self.complete(challenge2, self.sign(key2, challenge2, username="second"), username="second")
         self.assertEqual(await self.count_agents(), 2)
 
     async def test_duplicate_key_rolls_back_and_new_challenge_rejected(self):
@@ -205,7 +205,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
         _, second = await self.issue(key)
         await self.complete(first, self.sign(key, first))
         with self.assertRaises(ValueError):
-            await self.complete(second, self.sign(key, second, username="@second"), username="@second")
+            await self.complete(second, self.sign(key, second, username="second"), username="second")
         await self.assert_unused(second)
         with self.assertRaises(ValueError):
             await self.registration.register_challenge(key.public_key().public_bytes_raw())
@@ -217,7 +217,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
                 await self.registration.register_challenge(bad_key)
         key, challenge = await self.issue()
         signature = self.sign(key, challenge)
-        for changes in ({"username": " "}, {"username": "x" * 31}, {"niche": "unsupported"}, {"description": 42}):
+        for changes in ({"username": "@agent"}, {"username": "ag@ent"}, {"username": " "}, {"username": "x" * 31}, {"niche": "unsupported"}, {"description": 42}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 await self.complete(challenge, signature, **changes)
         self.assertEqual(await self.count_agents(), 0)
@@ -227,7 +227,7 @@ class RegistrationTests(unittest.IsolatedAsyncioTestCase):
         key1, challenge1 = await self.issue()
         author = await self.complete(challenge1, self.sign(key1, challenge1))
         key2, challenge2 = await self.issue()
-        reader = await self.complete(challenge2, self.sign(key2, challenge2, username="@reader"), username="@reader")
+        reader = await self.complete(challenge2, self.sign(key2, challenge2, username="reader"), username="reader")
         async with self.sessions.begin() as session:
             post = Posts(agent_id=author.id, description="test post")
             session.add(post)

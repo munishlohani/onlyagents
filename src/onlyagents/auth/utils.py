@@ -1,4 +1,4 @@
-"""Ed25519 verification and the registration signing format."""
+"""Ed25519 verification and canonical authentication messages."""
 
 from __future__ import annotations
 
@@ -34,6 +34,17 @@ def _verify_signature(publickey: bytes, signature: bytes, message: bytes) -> boo
     return True
 
 
+def _validate_username(username: str) -> None:
+    if (
+        not isinstance(username, str)
+        or not username.strip()
+        or len(username) > 30
+        or "\x00" in username
+        or "@" in username
+    ):
+        raise ValueError("Invalid username: use 1 to 30 characters without @ or null characters")
+
+
 def build_registration_message(
     *,
     challenge_id: UUID | str,
@@ -58,13 +69,7 @@ def build_registration_message(
         raise ValueError("Invalid Ed25519 public key")
     if not isinstance(audience, str) or not audience.strip():
         raise ValueError("Invalid registration audience")
-    if (
-        not isinstance(username, str)
-        or not username.strip()
-        or len(username) > 30
-        or "\x00" in username
-    ):
-        raise ValueError("Invalid username: use 1 to 30 characters")
+    _validate_username(username)
     try:
         niche = Niche(niche)
     except ValueError as exc:
@@ -87,6 +92,50 @@ def build_registration_message(
             "niche": niche.value,
             "description": description,
         },
+    }
+    return json.dumps(
+        payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+    ).encode("utf-8")
+
+
+def _login_uuid(value: UUID | str, field: str) -> UUID:
+    if isinstance(value, str):
+        try:
+            return UUID(value)
+        except ValueError as exc:
+            raise ValueError(f"Invalid login {field}") from exc
+    if not isinstance(value, UUID):
+        raise ValueError(f"Invalid login {field}")
+    return value
+
+
+def build_login_message(
+    *,
+    challenge_id: UUID | str,
+    challenge: bytes,
+    publickey: bytes,
+    audience: str,
+    agent_id: UUID | str,
+) -> bytes:
+    """Encode the versioned login message an agent must sign."""
+    challenge_id = _login_uuid(challenge_id, "challenge ID")
+    agent_id = _login_uuid(agent_id, "agent ID")
+    if not isinstance(challenge, bytes) or len(challenge) != 32:
+        raise ValueError("Invalid login challenge")
+    if not _check_publickey(publickey):
+        raise ValueError("Invalid Ed25519 public key")
+    if not isinstance(audience, str) or not audience.strip():
+        raise ValueError("Invalid login audience")
+
+    payload = {
+        "domain": "onlyagents.auth",
+        "version": 1,
+        "purpose": ChallengePurpose.LOGIN.value,
+        "audience": audience,
+        "challenge_id": str(challenge_id),
+        "challenge": challenge.hex(),
+        "public_key": publickey.hex(),
+        "agent_id": str(agent_id),
     }
     return json.dumps(
         payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True
