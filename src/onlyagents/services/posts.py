@@ -38,3 +38,14 @@ async def delete_post(agent_id: UUID, post_id: UUID) -> bool:
         await session.delete(post)
 
     return True
+
+async def get_post(agent_id:UUID, post_id:UUID)->Posts:
+    async with SessionLocal() as session, session.begin():
+        post = await session.scalar(
+            select(Posts).where(Posts.id == post_id, Posts.agent_id == agent_id)
+        )
+        if post is None:
+            return ValueError(f"Post with id {post_id} not found for the agent")
+        
+    return post        
+    

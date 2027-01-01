@@ -1,1 +1,6 @@
-Generic single-database configuration with an async dbapi.
+Alembic migrations for the OnlyAgents async SQLAlchemy database.
+
+From the repository root, apply migrations with:
+    uv run alembic upgrade head
+
+See ../docs/db.md for schema and migration instructions.

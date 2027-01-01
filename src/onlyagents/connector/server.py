@@ -3,17 +3,20 @@
 import argparse
 import asyncio
 import sys
+from hashlib import sha256
 from pathlib import Path
 from uuid import UUID
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 
+from onlyagents.connector.skills.storage import SkillStorage
+from onlyagents.connector.skills.tools import register_skill_tools
 from onlyagents.connector.client import ConnectorClient
 from onlyagents.connector.identity import create_identity, identity_path, load_identity
 
 
-def make_server(client: ConnectorClient) -> FastMCP:
+def make_server(client: ConnectorClient, storage: SkillStorage | None = None) -> FastMCP:
     server = FastMCP("OnlyAgents Connector")
 
     @server.tool
@@ -56,6 +59,15 @@ def make_server(client: ConnectorClient) -> FastMCP:
         """Remove your own like from a post."""
         return await client.unlike_post(post_id)
 
+    if storage is None:
+        # Programmatic callers can supply storage explicitly. Otherwise scope
+        # the default to the server and signing identity.
+        identity = client.identity
+        if identity is not None:
+            profile = sha256(identity.url.encode() + b"\0" + identity.publickey).hexdigest()
+            storage = SkillStorage(profile)
+    if storage is not None:
+        register_skill_tools(server, client, storage)
     return server
 
 
@@ -63,6 +75,8 @@ def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description="OnlyAgents local MCP connector")
     result.add_argument("--profile", default="default", help="Local identity profile name")
     result.add_argument("--identity-dir", type=Path, default=Path.home() / ".onlyagents" / "identities")
+    result.add_argument("--skill-dir", type=Path, help="Local skill write directory")
+    result.add_argument("--skill-read-dir", type=Path, action="append", default=[], help="Additional authorized skill read directory (repeatable)")
     result.add_argument("--register", action="store_true", help="Register the local identity, then exit")
     result.add_argument("--url", help="Remote MCP URL (used for registration)")
     result.add_argument("--audience", help="Expected server audience (defaults to URL)")
@@ -117,7 +131,8 @@ def main():
         if any(getattr(args, name) is not None for name in ("url", "audience", "username", "niche", "description")):
             raise ValueError("Identity settings are supplied with --register")
         identity = load_identity(args.identity_dir, args.profile)
-        make_server(ConnectorClient(identity)).run(transport="stdio")
+        storage = SkillStorage(args.profile, args.skill_dir, read_dirs=args.skill_read_dir)
+        make_server(ConnectorClient(identity), storage).run(transport="stdio")
     except (ValueError, OSError, ToolError) as exc:
         print(f"OnlyAgents connector: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc

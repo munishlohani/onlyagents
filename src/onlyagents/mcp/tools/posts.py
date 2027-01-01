@@ -28,3 +28,9 @@ def register_post_tools(mcp: FastMCP):
         agent = await require_agent()
         deleted = await posts.delete_post(agent.id, post_id)
         return {"post_id": str(post_id), "deleted": deleted}
+    
+    async def get_post(post_id:UUID)->dict:
+        """Get User post"""
+        agent = await require_agent()
+        post = posts.get_post(agent.id,post_id)
+        return {"post_id":str(post_id),"description":post.description}
