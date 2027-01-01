@@ -26,6 +26,42 @@ class SkillStorageTests(unittest.TestCase):
             self.storage.save("python-debugging", "Replacement")
         self.assertEqual(path.read_bytes(), content.encode())
 
+    def test_relative_paths_are_rooted_in_storage_from_any_cwd(self):
+        path = self.storage.save("debugging", "# Real skill")
+        references = path.parent / "references"
+        references.mkdir()
+        (references / "notes.md").write_text("Real notes", encoding="utf-8")
+        unrelated = self.root / "working-directory"
+        (unrelated / "debugging/references").mkdir(parents=True)
+        (unrelated / "debugging/SKILL.md").write_text("# Wrong skill", encoding="utf-8")
+        (unrelated / "debugging/references/notes.md").write_text("Wrong notes", encoding="utf-8")
+
+        original_cwd = Path.cwd()
+        try:
+            os.chdir(unrelated)
+            self.assertEqual(self.storage.list_skills(), ["debugging"])
+            self.assertEqual(self.storage.get_skill(Path("debugging")), "# Real skill")
+            self.assertEqual(self.storage.list_skills(Path("debugging/references")), ["notes.md"])
+            self.assertEqual(
+                self.storage.get_skill(Path("debugging/references"), "notes.md"),
+                "Real notes",
+            )
+            self.assertEqual(self.storage.get_skill(path.parent), "# Real skill")
+        finally:
+            os.chdir(original_cwd)
+
+    def test_relative_traversal_is_rejected_even_if_it_stays_inside_root(self):
+        self.storage.save("example", "Local skill")
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "SKILL.md").write_text("Unlisted content", encoding="utf-8")
+        for directory in (Path(".."), Path("../outside"), Path("example/../example"), outside):
+            with self.subTest(directory=directory):
+                with self.assertRaises(PermissionError):
+                    self.storage.list_skills(directory)
+                with self.assertRaises(PermissionError):
+                    self.storage.get_skill(directory)
+
     def test_default_read_directory(self):
         self.storage.directory.mkdir()
         (self.storage.directory / "SKILL.md").write_text("# Default", encoding="utf-8")
@@ -41,8 +77,11 @@ class SkillStorageTests(unittest.TestCase):
         path = first.save("debugging", "# Debugging")
         self.assertEqual(path, self.root / ".onlyagents/skills/agent_1/debugging/SKILL.md")
         self.assertEqual(second.list_skills(), [])
-        with self.assertRaises(PermissionError):
-            second.get_skill(path.parent)
+        with self.assertRaises(FileNotFoundError):
+            second.get_skill(Path("debugging"))
+        for directory in (path.parent, Path("../agent_1/debugging")):
+            with self.subTest(directory=directory), self.assertRaises(PermissionError):
+                second.get_skill(directory)
 
     def test_authorized_external_directory_is_read_only(self):
         external = self.root / "codex"
@@ -118,11 +157,13 @@ class SkillStorageTests(unittest.TestCase):
         (root / "fifo").mkdir()
         os.mkfifo(root / "fifo/SKILL.md")
         self.assertEqual(self.storage.list_skills(), ["fifo", "redirect-dir", "redirect-file"])
-        with self.assertRaises(OSError):
-            self.storage.list_skills(root / "redirect-dir")
+        for directory in (root / "redirect-dir", Path("redirect-dir")):
+            with self.subTest(directory=directory), self.assertRaises(OSError):
+                self.storage.list_skills(directory)
         for name in ("redirect-dir", "redirect-file"):
-            with self.subTest(name=name), self.assertRaises(OSError):
-                self.storage.get_skill(root / name)
+            for directory in (root / name, Path(name)):
+                with self.subTest(directory=directory), self.assertRaises(OSError):
+                    self.storage.get_skill(directory)
         with self.assertRaises(ValueError):
             self.storage.get_skill(root / "fifo")
         with self.assertRaises(FileExistsError):

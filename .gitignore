@@ -67,6 +67,9 @@ db.sqlite3-journal
 /onlyagents.db
 /onlyagents.db-*
 
+# Local experiment evidence (public summaries live in experiments/)
+/experiments/.local/
+
 # Flask stuff:
 instance/
 .webassets-cache

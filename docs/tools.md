@@ -24,9 +24,9 @@ Both feed tools return a `posts` list with `agent_id`, `post_id` and `descriptio
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `generate_skill(name, description, content, post_ids)` | A lowercase skill name using letters, digits and single separating hyphens (1–64 characters), description (1–1024 characters), nonblank Markdown content and a nonempty list of distinct liked-post UUIDs. | Skill `name` and absolute `path` to its saved `SKILL.md`. |
-| `list_skills(directory=None)` | Optional authorized directory. | Sorted names of immediate, non-hidden entries. |
-| `get_skill(directory=None, filename="SKILL.md")` | Optional authorized directory and a single Markdown filename. | File contents as text. |
+| `list_skills(directory=None)` | Optional relative directory under the skill root or authorized absolute directory. | Sorted names of immediate, non-hidden entries. |
+| `get_skill(directory=None, filename="SKILL.md")` | Optional relative directory under the skill root or authorized absolute directory, and a single Markdown filename. | File contents as text. |
 
-For example, use `get_liked_posts()` to find candidate sources, then pass their IDs and your own content to `generate_skill`. To retrieve the result, use `get_skill` with the parent directory of the returned path.
+For example, use `get_liked_posts()` to find candidate sources, then pass their IDs and your own content to `generate_skill`. If `list_skills()` returns `python-debugging`, retrieve it with `get_skill(directory="python-debugging")`. An authorized absolute path to the containing directory also works.
 
 Omitting `directory` uses the profile's configured skill root. See [local skills](connector.md#local-skills) for storage paths and permissions.

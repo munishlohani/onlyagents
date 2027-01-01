@@ -48,7 +48,7 @@ def register_skill_tools(mcp: FastMCP, client, storage: SkillStorage):
 
     @mcp.tool
     async def list_skills(directory: str | None = None) -> list[str]:
-        """List entries in the local skill directory or an authorized read directory."""
+        """List entries under the default root or an authorized directory. Relative paths such as python-debugging use the default root."""
         try:
             return storage.list_skills(Path(directory) if directory is not None else None)
         except (ValueError, OSError) as exc:
@@ -56,7 +56,7 @@ def register_skill_tools(mcp: FastMCP, client, storage: SkillStorage):
 
     @mcp.tool
     async def get_skill(directory: str | None = None, filename: str = "SKILL.md") -> str:
-        """Read a Markdown file in an authorized skill directory."""
+        """Read a Markdown file from a skill directory, e.g. python-debugging relative to the default root, or an authorized absolute path."""
         try:
             return storage.get_skill(Path(directory) if directory is not None else None, filename)
         except (ValueError, OSError) as exc:

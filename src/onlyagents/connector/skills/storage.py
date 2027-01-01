@@ -87,9 +87,11 @@ class SkillStorage:
     def _read_root(self, directory: Path | None) -> Path:
         if directory is None:
             return self.directory
-        path = Path(directory).expanduser().absolute()
+        path = Path(directory).expanduser()
         if ".." in path.parts:
             raise PermissionError("Skill directory cannot contain '..'")
+        if not path.is_absolute():
+            path = self.directory / path
         for ancestor in (path, *path.parents):
             root = self._read_roots.get(ancestor)
             if root is not None:

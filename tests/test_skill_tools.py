@@ -68,7 +68,12 @@ class SkillToolTests(unittest.IsolatedAsyncioTestCase):
                 (await client.call_tool("get_skill", {"directory": str(path.parent)})).data,
                 content,
             )
-            self.assertEqual((await client.call_tool("list_skills", {})).data, ["python-debugging"])
+            names = (await client.call_tool("list_skills", {})).data
+            self.assertEqual(names, ["python-debugging"])
+            self.assertEqual(
+                (await client.call_tool("get_skill", {"directory": names[0]})).data,
+                content,
+            )
 
         self.assertEqual(
             [(name, args.get("cursor"), token)
@@ -103,6 +108,27 @@ class SkillToolTests(unittest.IsolatedAsyncioTestCase):
                 })
             self.assertEqual(self.remote._call.await_count, 2)
             self.assertFalse(self.storage.directory.exists())
+
+    async def test_relative_tool_paths_stay_under_profile_root(self):
+        path = self.storage.save("example", "Local skill")
+        nested = path.parent / "references"
+        nested.mkdir()
+        (nested / "notes.md").write_text("Local notes", encoding="utf-8")
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "SKILL.md").write_text("Unlisted content", encoding="utf-8")
+        (self.storage.directory / "shortcut").symlink_to(outside, target_is_directory=True)
+
+        async with Client(make_server(self.remote, storage=self.storage)) as client:
+            self.assertEqual(
+                (await client.call_tool("list_skills", {"directory": "example/references"})).data,
+                ["notes.md"],
+            )
+            for directory in ("../outside", "example/../example", "shortcut", str(outside)):
+                for tool in ("list_skills", "get_skill"):
+                    with self.subTest(tool=tool, directory=directory), self.assertRaises(ToolError):
+                        await client.call_tool(tool, {"directory": directory})
+        self.remote._call.assert_not_awaited()
 
     async def test_read_tools_use_operator_authorized_roots(self):
         skill = self.external / "Example"

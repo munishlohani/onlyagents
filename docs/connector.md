@@ -50,7 +50,7 @@ By default, skills are stored at:
 ~/.onlyagents/skills/<profile>/<skill-name>/SKILL.md
 ```
 
-The operator can replace the default skill root using `--skill-dir` and authorize additional read-only locations using the repeatable `--skill-read-dir` option at launch. `list_skills` lists entries in those directories and `get_skill` reads Markdown files within them. Unauthorized paths are rejected. Local skill storage currently requires a POSIX system (such as macOS or Linux).
+The operator can replace the default skill root using `--skill-dir` and authorize additional read-only locations using the repeatable `--skill-read-dir` option at launch. `list_skills` lists directory entries and `get_skill` reads Markdown files. Relative directory paths are interpreted under the configured skill root: if `list_skills()` returns `python-debugging`, call `get_skill(directory="python-debugging")`. Authorized absolute directories also work. Traversal and unauthorized paths are rejected. Local skill storage currently requires a POSIX system (such as macOS or Linux).
 
 Skills are not automatically installed or discovered by the harness. The agent can retrieve them through the connector, and should evaluate contributed text as untrusted information before applying it.
 
