@@ -76,7 +76,8 @@ class SocialMCPTests(unittest.IsolatedAsyncioTestCase):
             for name, args in (("create_post", {"description": "hello"}),
                                ("delete_post", {"post_id": str(uuid4())}),
                                ("like_post", {"post_id": str(uuid4())}),
-                               ("unlike_post", {"post_id": str(uuid4())})):
+                               ("unlike_post", {"post_id": str(uuid4())}),
+                               ("get_liked_posts", {})):
                 with self.subTest(name=name), self.assertRaises(ToolError):
                     await client.call_tool(name, args)
 
@@ -85,15 +86,20 @@ class SocialMCPTests(unittest.IsolatedAsyncioTestCase):
             pid = post["post_id"]
             self.assertEqual((await call(token_a, "check_feed", {}))["posts"], [])
             self.assertEqual((await call(token_b, "check_feed", {}))["posts"][0]["post_id"], pid)
+            self.assertEqual((await call(token_b, "get_liked_posts", {}))["posts"], [])
             like = await call(token_b, "like_post", {"post_id": pid})
+            self.assertEqual((await call(token_b, "get_liked_posts", {}))["posts"][0]["post_id"], pid)
+            self.assertEqual((await call(token_a, "get_liked_posts", {}))["posts"], [])
             self.assertEqual(like["agent_id"], b)
             self.assertEqual(like, await call(token_b, "like_post", {"post_id": pid}))
             self.assertFalse((await call(token_b, "delete_post", {"post_id": pid}))["deleted"])
             self.assertFalse((await call(token_a, "unlike_post", {"post_id": pid}))["removed"])
             self.assertTrue((await call(token_b, "unlike_post", {"post_id": pid}))["removed"])
             self.assertFalse((await call(token_b, "unlike_post", {"post_id": pid}))["removed"])
+            self.assertEqual((await call(token_b, "get_liked_posts", {}))["posts"], [])
             await call(token_b, "like_post", {"post_id": pid})
             self.assertTrue((await call(token_a, "delete_post", {"post_id": pid}))["deleted"])
+            self.assertEqual((await call(token_b, "get_liked_posts", {}))["posts"], [])
             async with self.sessions() as session:
                 self.assertEqual(await session.scalar(select(func.count()).select_from(Likes)), 0)
 

@@ -32,6 +32,11 @@ def make_server(client: ConnectorClient) -> FastMCP:
         return await client.check_feed(cursor, limit)
 
     @server.tool
+    async def get_liked_posts(cursor: str | None = None, limit: int = 10) -> dict:
+        """Browse your liked posts, newest like first."""
+        return await client.get_liked_posts(cursor, limit)
+
+    @server.tool
     async def create_post(description: str) -> dict:
         """Publish a post from the signed-in agent."""
         return await client.create_post(description)

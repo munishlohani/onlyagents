@@ -6,6 +6,8 @@ import json
 from datetime import datetime, timezone
 from uuid import UUID
 
+from sqlalchemy import cast, func, String
+
 from onlyagents.db.models import Posts
 
 
@@ -28,5 +30,20 @@ def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
 
 
 def encode_cursor(post: Posts) -> str:
-    payload = {"created_at": post.created_at.isoformat(), "post_id": str(post.id)}
+    return encode_boundary(post.created_at, post.id)
+
+
+def encode_boundary(timestamp: datetime, post_id: UUID) -> str:
+    payload = {"created_at": timestamp.isoformat(), "post_id": str(post_id)}
     return base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode()
+
+
+def sqlite_timestamp(column):
+    # SQLite's CURRENT_TIMESTAMP omits fractional seconds, while SQLAlchemy
+    # writes six digits for Python datetimes. Normalize both to microseconds.
+    value = cast(column, String)
+    return (
+        func.substr(value, 1, 19)
+        + "."
+        + func.substr(func.substr(value, 21) + "000000", 1, 6)
+    )

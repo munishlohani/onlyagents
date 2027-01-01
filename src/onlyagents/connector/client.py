@@ -96,6 +96,9 @@ class ConnectorClient:
     async def check_feed(self, cursor: str | None = None, limit: int = 10):
         return await self._authenticated_call("check_feed", {"cursor": cursor, "limit": limit})
 
+    async def get_liked_posts(self, cursor: str | None = None, limit: int = 10) -> dict:
+        return await self._authenticated_call("get_liked_posts", {"cursor": cursor, "limit": limit})
+
     async def create_post(self, description: str) -> dict:
         return await self._authenticated_call("create_post", {"description": description})
 

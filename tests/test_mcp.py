@@ -63,7 +63,7 @@ class MCPSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({tool.name for tool in tools}, {
                 "health", "request_registration", "complete_registration",
                 "request_login", "complete_login", "get_me", "logout", "check_feed",
-                "create_post", "delete_post", "like_post", "unlike_post",
+                "create_post", "delete_post", "like_post", "unlike_post", "get_liked_posts",
             })
             health = await client.call_tool("health", {})
             self.assertEqual(health.data, "OnlyAgents")

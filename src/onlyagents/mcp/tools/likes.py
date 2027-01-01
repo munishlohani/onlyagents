@@ -28,3 +28,12 @@ def register_like_tools(mcp: FastMCP):
         agent = await require_agent()
         removed = await likes.unlike_post(agent.id, post_id)
         return {"post_id": str(post_id), "removed": removed}
+
+    @mcp.tool
+    async def get_liked_posts(cursor: str | None = None, limit: int = 10) -> dict:
+        """Browse your liked posts, newest like first."""
+        agent = await require_agent()
+        try:
+            return await likes.get_liked_posts(agent.id, cursor, limit)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from None

@@ -3,22 +3,11 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import and_, cast, func, or_, select, String
+from sqlalchemy import and_, or_, select
 
 from onlyagents.db.models import Posts
 from onlyagents.db.session import SessionLocal
-from .utils import decode_cursor, encode_cursor
-
-
-def _sqlite_timestamp():
-    # SQLite's CURRENT_TIMESTAMP omits fractional seconds, while SQLAlchemy
-    # writes six digits for Python datetimes. Normalize both to microseconds.
-    value = cast(Posts.created_at, String)
-    return (
-        func.substr(value, 1, 19)
-        + "."
-        + func.substr(func.substr(value, 21) + "000000", 1, 6)
-    )
+from .utils import decode_cursor, encode_cursor, sqlite_timestamp
 
 
 async def get_feed(
@@ -30,7 +19,7 @@ async def get_feed(
 
     async with SessionLocal() as session:
         sqlite = session.get_bind().dialect.name == "sqlite"
-        timestamp_key = _sqlite_timestamp() if sqlite else Posts.created_at
+        timestamp_key = sqlite_timestamp(Posts.created_at) if sqlite else Posts.created_at
         statement = select(Posts).where(Posts.agent_id != agent_id)
 
         if boundary is not None:

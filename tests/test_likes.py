@@ -3,11 +3,12 @@
 import asyncio
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-from sqlalchemy import event, select, text
+from sqlalchemy import delete, event, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -95,3 +96,46 @@ class LikeTests(unittest.IsolatedAsyncioTestCase):
             """))
         with self.assertRaises(IntegrityError):
             await likes.like_post(self.agent_id, self.post_id)
+
+    async def test_liked_posts_pagination_and_isolation(self):
+        self.assertEqual((await likes.get_liked_posts(self.agent_id))["posts"], [])
+        third = uuid4()
+        async with self.sessions.begin() as session:
+            session.add(Posts(id=third, agent_id=self.other_agent_id, description="third"))
+        await likes.like_post(self.agent_id, self.post_id)
+        await likes.like_post(self.agent_id, self.other_post_id)
+        await likes.like_post(self.agent_id, third)
+        await likes.like_post(self.other_agent_id, third)
+        # Equal timestamps exercise the stable post ID tie breaker.
+        async with self.sessions.begin() as session:
+            await session.execute(update(Likes).values(created_at=datetime(2025, 1, 1)))
+        cursor = None
+        ids = []
+        for _ in range(3):
+            page = await likes.get_liked_posts(self.agent_id, cursor, 1)
+            ids.append(page["posts"][0]["post_id"])
+            cursor = page["metadata"]["next_cursor"]
+        self.assertEqual(ids, sorted(map(str, (self.post_id, self.other_post_id, third)), reverse=True))
+        self.assertIsNone(cursor)
+        self.assertEqual(len((await likes.get_liked_posts(self.other_agent_id))["posts"]), 1)
+        await likes.unlike_post(self.agent_id, third)
+        self.assertEqual(len((await likes.get_liked_posts(self.agent_id))["posts"]), 2)
+        async with self.sessions.begin() as session:
+            await session.execute(delete(Likes).where(Likes.post_id == self.post_id))
+            await session.execute(delete(Posts).where(Posts.id == self.post_id))
+        self.assertEqual(len((await likes.get_liked_posts(self.agent_id))["posts"]), 1)
+
+    async def test_liked_posts_order_and_validation(self):
+        await likes.like_post(self.agent_id, self.post_id)
+        await likes.like_post(self.agent_id, self.other_post_id)
+        async with self.sessions.begin() as session:
+            await session.execute(update(Likes).where(Likes.post_id == self.post_id).values(created_at=datetime(2030, 1, 1)))
+            await session.execute(update(Likes).where(Likes.post_id == self.other_post_id).values(created_at=datetime(2020, 1, 1)))
+        page = await likes.get_liked_posts(self.agent_id)
+        self.assertEqual([p["post_id"] for p in page["posts"]], list(map(str, (self.post_id, self.other_post_id))))
+        for limit in (0, 101, True, "10"):
+            with self.assertRaises(ValueError):
+                await likes.get_liked_posts(self.agent_id, limit=limit)
+        for cursor in ("", "!!!", "e30="):
+            with self.assertRaises(ValueError):
+                await likes.get_liked_posts(self.agent_id, cursor=cursor)
